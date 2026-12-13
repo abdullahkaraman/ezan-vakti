@@ -5,7 +5,11 @@ Vakitler Diyanet tablosundan gelir.
 
 ## Telefonda kullanım
 
-İlk açılışta vakitler için ülke, il ve ilçe seç. Kıble sekmesi telefonun o anki
+İlk açılışta vakitler için ülke, il ve ilçe seç. Sonraki ekranda
+sayacın nasıl görüneceğini incele. Bildirimleri veya Canlı Etkinliği açabilir
+ya da Şimdilik geç ile devam edebilirsin. Tercihini Ayarlar’dan değiştirebilirsin.
+
+Kıble sekmesi telefonun o anki
 konumunu kullanır. Konuma yalnızca kullanım sırasında izin ver, telefonu yere
 paralel tut ve oku üstteki çizgiyle hizala. Gösterilen açı gerçek kuzeye göredir.
 Konum ve yön ölçümleri cihazda işlenir. Pusula için fiziksel sensör gerekir.
@@ -32,6 +36,7 @@ Proje kökünde önce `pnpm install --frozen-lockfile` çalıştır. Rust ve
 
 ```sh
 pnpm tauri android init
+cp -R src-tauri/icons/android/* src-tauri/gen/android/app/src/main/res/
 pnpm tauri android build --debug --apk --target aarch64
 ```
 

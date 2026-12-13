@@ -5,6 +5,7 @@ const element = (id) => document.getElementById(id);
 const times = element("times");
 const settings = element("settings");
 const picker = element("picker");
+const welcome = element("welcome");
 const compass = element("compass");
 const android = /Android/i.test(navigator.userAgent);
 document.documentElement.classList.toggle("android", android);
@@ -31,9 +32,9 @@ let dialRotation = 0;
 let needleRotation = null;
 
 function showScreen(screen) {
-  for (const panel of [times, settings, picker, compass]) panel.hidden = panel !== screen;
+  for (const panel of [times, settings, picker, compass, welcome]) panel.hidden = panel !== screen;
   if (screen !== compass) stopCompass();
-  element("mobile-nav").hidden = screen === picker;
+  element("mobile-nav").hidden = screen === picker || screen === welcome;
   for (const [panel, id] of [
     [times, "open-times"],
     [compass, "open-compass"],
@@ -144,6 +145,15 @@ function render(view) {
     }),
   );
 
+  if (mobile) {
+    const options = { day: "numeric", month: "long", weekday: "long" };
+    try {
+      element("day").textContent = new Date().toLocaleDateString("tr-TR", { ...options, timeZone: view.timezone });
+    } catch {
+      element("day").textContent = new Date().toLocaleDateString("tr-TR", options);
+    }
+    element("zone").hidden = !view.timezone_guessed;
+  }
   element("zone").textContent = view.timezone_guessed
     ? `Konumun saat dilimi bulunamadı, ${mobile ? "cihazın" : "Mac'in"} saati kullanılıyor (${view.timezone}).`
     : (view.timezone ?? "");
@@ -306,11 +316,18 @@ function syncCountdown(userInitiated = false) {
       schedule: JSON.stringify(schedule), enabled, userInitiated,
     });
     element("alarm-access").hidden = !android || !enabled || result?.exact !== false;
-    showError(element("countdown-error"), enabled && !schedule.length ? "Sayaç için önce konum seç ve vakitleri yükle." : null);
+    if (enabled && !schedule.length) throw new Error("Sayaç için önce konum seç ve vakitleri yükle.");
+    showError(element("countdown-error"), null);
+    return true;
   }).catch((error) => {
     element("alarm-access").hidden = true;
-    showError(element("countdown-error"), String(error));
+    const message = typeof error === "string" ? error : error?.message;
+    showError(element("countdown-error"), message || (android
+      ? "Sayaç başlatılamadı. Ayarlar → Uygulamalar → Ezan Vakti → Bildirimler bölümünden izin verebilirsin."
+      : "Sayaç başlatılamadı. Ayarlar’dan Ezan Vakti için Canlı Etkinlikleri kontrol et."));
+    return false;
   });
+  return countdownQueue;
 }
 
 async function checkApk(manual) {
@@ -353,12 +370,55 @@ if (android) {
   checkApk(false);
 }
 
+function offerCountdown() {
+  if (!mobile || !hasLocation || localStorage.getItem("countdown-intro")) return;
+  if (localStorage.getItem("live-countdown") === "on") {
+    localStorage.setItem("countdown-intro", "seen");
+    return;
+  }
+  showScreen(welcome);
+  element("welcome-title").focus();
+}
+
 if (mobile) {
   const toggle = element("live-countdown");
   toggle.checked = localStorage.getItem("live-countdown") === "on";
-  toggle.onchange = () => {
+  const enable = element("enable");
+  const later = element("later");
+  enable.textContent = android ? "Bildirimleri aç" : "Canlı Etkinliği aç";
+  element("why").textContent = android
+    ? "Uygulamayı açmadan sıradaki vakti ve kalan süreyi gör. Sayacı bildirim panelinde göstermek için iznine ihtiyacımız var."
+    : "Sıradaki vakte kalan süreyi kilit ekranında ve desteklenen iPhone’larda Dynamic Island’da takip et. Bunun için Canlı Etkinliklere izin vermen gerekiyor.";
+  element("detail").textContent = android
+    ? "Son bir saatte hilalin yerinde bir cami simgesi belirir. İçindeki sayı, kalan dakikayı gösterir. Sayaç sessizdir. Ayarlar’dan kapatabilirsin."
+    : "Yeni vakit başladığında sayacı yenilemek için uygulamayı aç. Bu özelliği Ayarlar’dan kapatabilirsin.";
+
+  async function changeCountdown(enabled) {
+    toggle.checked = enabled;
+    toggle.disabled = true;
+    const ok = await syncCountdown(true);
+    if (!ok && enabled) {
+      toggle.checked = false;
+      const message = element("countdown-error").textContent;
+      await syncCountdown();
+      showError(element("countdown-error"), message);
+    }
     localStorage.setItem("live-countdown", toggle.checked ? "on" : "off");
-    syncCountdown(true);
+    toggle.disabled = false;
+    return ok;
+  }
+  toggle.onchange = () => changeCountdown(toggle.checked);
+  later.onclick = () => {
+    localStorage.setItem("countdown-intro", "seen");
+    showScreen(times);
+  };
+  enable.onclick = async () => {
+    enable.disabled = later.disabled = true;
+    showError(element("welcome-error"), null);
+    const ok = await changeCountdown(true);
+    enable.disabled = later.disabled = false;
+    if (ok) later.click();
+    else showError(element("welcome-error"), element("countdown-error").textContent);
   };
   element("countdown-label").textContent = android ? "Bildirimde geri sayım" : "Canlı Etkinlik";
   element("countdown-help").textContent = android
@@ -368,7 +428,7 @@ if (mobile) {
   listen("schedule-changed", () => syncCountdown());
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return;
-    if (toggle.checked) syncCountdown();
+    if (toggle.checked && !toggle.disabled) syncCountdown();
     if (android) checkApk(false);
   });
 }
@@ -442,6 +502,7 @@ picker.addEventListener("submit", async (event) => {
       }),
     );
     closePicker();
+    offerCountdown();
   } catch (message) {
     showError(element("picker-error"), message);
   } finally {
@@ -459,4 +520,5 @@ invoke("get_view").then((view) => {
     syncCountdown();
   }
   if (!hasLocation) openPicker(times);
+  else offerCountdown();
 }).catch((message) => showError(element("error"), message));

@@ -10,16 +10,18 @@
   <body>
     <main id="times">
       <header>
+        <img class="mobile-only brand" src="mark.svg" alt="" />
         <div>
           <p class="mobile-only app-name">Ezan Vakti</p>
           <h1 id="location">Konum seçilmedi</h1>
         </div>
-        <button id="change" type="button">Konumu değiştir</button>
+        <button id="change" type="button"><span class="desktop-only">Konumu değiştir</span><span class="mobile-only">Konum değiştir</span></button>
       </header>
       <section class="countdown" aria-live="polite">
         <span id="next"></span>
         <strong id="remaining">—</strong>
       </section>
+      <div id="day" class="mobile-only"></div>
       <ol id="rows"></ol>
       <p id="zone" class="note"></p>
       <p id="error" class="error" hidden></p>
@@ -84,7 +86,11 @@
     </form>
 
     <form id="picker" hidden>
+      <div class="mobile-only intro">
+        <img class="brand" src="mark.svg" alt="" /> Ezan Vakti
+      </div>
       <h1>Konum seç</h1>
+      <p class="mobile-only note">İlçeni seç, Diyanet vakitlerini gösterelim. GPS izni gerekmez.</p>
       <label>Ülke <select id="country" required></select></label>
       <label>Şehir <select id="city" required></select></label>
       <label>İlçe <select id="district" required></select></label>
@@ -94,6 +100,26 @@
         <button id="save" type="submit" class="primary">Kaydet</button>
       </div>
     </form>
+
+    <main id="welcome" hidden>
+      <div class="intro"><img class="brand" src="mark.svg" alt="" /> Ezan Vakti</div>
+      <div class="preview">
+        <div class="sample">
+          <img class="brand" src="mark.svg" alt="" />
+          <div><strong>Akşam</strong><small>Vakte kalan süre</small></div>
+          <b>24:18</b>
+        </div>
+        <small>Örnek görünüm</small>
+      </div>
+      <h1 tabindex="-1" id="welcome-title">Vakte ne kadar kaldı?</h1>
+      <p id="why"></p>
+      <p class="note" id="detail"></p>
+      <p class="error" id="welcome-error" role="alert" hidden></p>
+      <div class="actions">
+        <button class="primary" id="enable" type="button">Bildirimleri aç</button>
+        <button id="later" type="button">Şimdilik geç</button>
+      </div>
+    </main>
 
     <main id="compass" hidden>
       <header><h1>Kıble</h1></header>
@@ -122,13 +148,13 @@
 
     <nav id="mobile-nav" class="mobile-only" aria-label="Ana menü">
       <button id="open-times" type="button" aria-current="page">
-        <span aria-hidden="true">◷</span>Vakitler
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>Vakitler
       </button>
       <button id="open-compass" type="button">
-        <span aria-hidden="true">◇</span>Kıble
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z"/></svg>Kıble
       </button>
       <button id="mobile-settings" type="button">
-        <span aria-hidden="true">⚙</span>Ayarlar
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2.5"/><circle cx="14" cy="17" r="2.5"/></svg>Ayarlar
       </button>
     </nav>
   </body>

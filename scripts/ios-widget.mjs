@@ -1,8 +1,9 @@
 // Run after tauri ios init. Keep the generated Xcode project disposable.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
 
 const cwd = new URL("../src-tauri/gen/apple/", import.meta.url);
+cpSync(new URL("../../icons/ios/", cwd), new URL("Assets.xcassets/AppIcon.appiconset/", cwd), { recursive: true });
 const project = new URL("project.yml", cwd);
 const version = JSON.parse(readFileSync(new URL("../package.json", import.meta.url))).version;
 let spec = readFileSync(project, "utf8");
