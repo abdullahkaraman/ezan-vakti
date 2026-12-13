@@ -1,9 +1,50 @@
 # Ezan Vakti
 
-Seçtiğin konuma göre bir sonraki ezan vaktine kalan süreyi gösteren küçük bir masaüstü uygulaması.
+Seçtiğin konuma göre bir sonraki ezan vaktine kalan süreyi gösteren bir masaüstü ve telefon uygulaması.
 Vakitler Diyanet tablosundan gelir.
 
-## İndir
+## Telefonda kullanım
+
+İlk açılışta vakitler için ülke, il ve ilçe seç. Kıble sekmesi telefonun o anki
+konumunu kullanır. Konuma yalnızca kullanım sırasında izin ver, telefonu yere
+paralel tut ve oku üstteki çizgiyle hizala. Gösterilen açı gerçek kuzeye göredir.
+Konum ve yön ölçümleri cihazda işlenir. Pusula için fiziksel sensör gerekir.
+Mobil hatırlatmalar yalnızca uygulama ön plandayken görünür. Kilit ekranında
+bildirim veya arka planda ezan sesi yoktur.
+
+Proje kökünde önce `pnpm install --frozen-lockfile` çalıştır. Rust ve
+[Tauri mobil önkoşulları](https://v2.tauri.app/start/prerequisites/) gerekir.
+`src-tauri/gen` yerel olarak üretilir. Her platformun init adımı ilk kurulum içindir.
+
+**Android (ARM64)** — Android Studio JDK, SDK ve NDK yollarını sırasıyla
+`JAVA_HOME`, `ANDROID_HOME` ve `NDK_HOME` olarak tanımla.
+
+```sh
+pnpm tauri android init
+pnpm tauri android build --debug --apk --target aarch64
+```
+
+Derlemenin sonunda yazan APK dosyasını telefona kopyalayıp aç. USB hata
+ayıklama açıksa `adb install -r <apk-yolu>` ile de kurulabilir.
+
+**iPhone (iOS 15+)** — Mac'te Xcode, XcodeGen ve CocoaPods gerekir.
+
+```sh
+pnpm tauri ios init
+pnpm tauri ios build --debug --open
+```
+
+Xcode'da uygulama hedefinin Signing & Capabilities bölümünde Apple hesabının
+Team seçimini yap. Bağlı iPhone'u hedef seçip Run ile yükle. Gerekirse cihazda
+Geliştirici Modu'nu aç. Ücretsiz Personal Team ile kurulum genellikle yedi gün
+sonra yenilenmelidir.
+
+Kurulumdan sonra fiziksel cihazda konum iznini reddetmeyi, ardından Ayarlar'dan
+açıp tekrar denemeyi kontrol et. İstanbul merkezde kıble yaklaşık 152° olmalı.
+Telefonu çeyrek tur döndürdüğünde açı sabit kalmalı, ok ters yönde dönmeli.
+Arka plandan geri dönünce ölçüm yeniden başlamalı.
+
+## Masaüstü indirme
 
 **[Son sürümü indir](https://github.com/abdullahkaraman/ezan-vakti/releases/latest)**
 

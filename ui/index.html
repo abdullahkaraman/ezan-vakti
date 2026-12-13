@@ -2,6 +2,7 @@
 <html lang="tr">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Ezan Vakti</title>
     <link rel="stylesheet" href="style.css" />
     <script src="app.js" defer></script>
@@ -9,7 +10,10 @@
   <body>
     <main id="times">
       <header>
-        <h1 id="location">Konum seçilmedi</h1>
+        <div>
+          <p class="mobile-only app-name">Ezan Vakti</p>
+          <h1 id="location">Konum seçilmedi</h1>
+        </div>
         <button id="change" type="button">Konumu değiştir</button>
       </header>
       <section class="countdown" aria-live="polite">
@@ -19,11 +23,11 @@
       <ol id="rows"></ol>
       <p id="zone" class="note"></p>
       <p id="error" class="error" hidden></p>
-      <p id="update" class="banner" hidden>
+      <p id="update" class="banner desktop-only" hidden>
         <span id="update-text"></span>
         <button id="install" type="button">Güncelle</button>
       </p>
-      <footer>
+      <footer class="desktop-only">
         <button id="open-settings" type="button">Ayarlar</button>
         <span id="version" class="note"></span>
       </footer>
@@ -37,10 +41,11 @@
         <button id="settings-change" type="button">Değiştir</button>
       </div>
       <label class="setting">
-        Vakit çıkmadan bildirim
+        <span class="desktop-only">Vakit çıkmadan bildirim</span>
+        <span class="mobile-only">Vakit çıkmadan hatırlat</span>
         <input id="notify" type="checkbox" />
       </label>
-      <label class="setting">
+      <label class="setting desktop-only">
         'Namazı kıldın mı?' sorusu
         <input id="ask" type="checkbox" />
       </label>
@@ -50,9 +55,10 @@
       </label>
       <div id="vakits" class="vakits"></div>
       <p id="settings-error" class="error" hidden></p>
-      <p class="note">Bildirim gelmiyorsa sistem ayarlarından Ezan Vakti'ye izin ver.</p>
+      <p class="note desktop-only">Bildirim gelmiyorsa sistem ayarlarından Ezan Vakti'ye izin ver.</p>
+      <p class="note mobile-only">Hatırlatmalar uygulama ekranda açıkken gösterilir.</p>
       <div class="actions">
-        <button id="test" type="button">Bildirimi dene</button>
+        <button id="test" type="button" class="desktop-only">Bildirimi dene</button>
         <button id="close-settings" type="button" class="primary">Tamam</button>
       </div>
     </form>
@@ -68,5 +74,42 @@
         <button id="save" type="submit" class="primary">Kaydet</button>
       </div>
     </form>
+
+    <main id="compass" hidden>
+      <header><h1>Kıble</h1></header>
+      <div id="compass-face" class="compass-face" aria-hidden="true">
+        <div id="compass-dial" class="compass-dial">
+          <span class="cardinal north">K</span>
+          <span class="cardinal east">D</span>
+          <span class="cardinal south">G</span>
+          <span class="cardinal west">B</span>
+        </div>
+        <div id="qibla-needle" class="qibla-needle" hidden></div>
+        <div class="compass-center"></div>
+      </div>
+      <section class="compass-reading">
+        <strong id="qibla-bearing">—</strong>
+        <span class="note">Gerçek kuzeye göre kıble açısı</span>
+      </section>
+      <p id="compass-status" class="note" role="status"></p>
+      <button id="retry-compass" class="compass-retry" type="button" hidden>Tekrar dene</button>
+    </main>
+
+    <div id="mobile-reminder" class="mobile-only banner reminder" role="status" hidden>
+      <span id="mobile-reminder-text"></span>
+      <button id="dismiss-reminder" type="button">Kapat</button>
+    </div>
+
+    <nav id="mobile-nav" class="mobile-only" aria-label="Ana menü">
+      <button id="open-times" type="button" aria-current="page">
+        <span aria-hidden="true">◷</span>Vakitler
+      </button>
+      <button id="open-compass" type="button">
+        <span aria-hidden="true">◇</span>Kıble
+      </button>
+      <button id="mobile-settings" type="button">
+        <span aria-hidden="true">⚙</span>Ayarlar
+      </button>
+    </nav>
   </body>
 </html>

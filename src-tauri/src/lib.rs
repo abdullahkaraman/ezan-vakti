@@ -4,45 +4,65 @@ pub mod schedule;
 pub mod store;
 pub mod tray_digits;
 
-use chrono::{DateTime, Duration, Local, Utc};
+#[cfg(desktop)]
+use chrono::Local;
+use chrono::{DateTime, Duration, Utc};
 use chrono_tz::Tz;
 use diyanet::{Api, Item};
 use schedule::{Boundary, Prayer, ReminderSettings, Vakit};
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
+#[cfg(desktop)]
 use std::time::Instant;
 use store::{CachedList, Location, Saved, Store};
+#[cfg(desktop)]
 use tauri::image::Image;
+#[cfg(desktop)]
 use tauri::menu::{Menu, MenuItem};
+#[cfg(desktop)]
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, State};
+#[cfg(desktop)]
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, Manager, PhysicalPosition, Rect, State, WebviewUrl,
-    WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    LogicalPosition, PhysicalPosition, Rect, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
 };
+#[cfg(desktop)]
 use tauri_plugin_notification::NotificationExt;
+#[cfg(desktop)]
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const REFRESH_BELOW_DAYS: i64 = 7;
 const RETRY_AFTER_MINUTES: i64 = 60;
 const LIST_MAX_AGE_DAYS: i64 = 30;
+#[cfg(desktop)]
 const EDGE_MARGIN: f64 = 8.0;
+#[cfg(desktop)]
 const FIRST_UPDATE_CHECK_SECONDS: i64 = 20;
+#[cfg(desktop)]
 const UPDATE_CHECK_HOURS: i64 = 6;
+#[cfg(desktop)]
 const PRAYER_CHECK: &str = "prayer-check";
+#[cfg(desktop)]
 const PRAYER_CHECK_WIDTH: f64 = 340.0;
+#[cfg(desktop)]
 const PRAYER_CHECK_HEIGHT: f64 = 150.0;
+#[cfg(desktop)]
 const PRAYER_CHECK_MARGIN: f64 = 16.0;
+#[cfg(desktop)]
 const CURSOR_OFFSET: f64 = 12.0;
 /// Clears the macOS menu bar.
+#[cfg(desktop)]
 const PRAYER_CHECK_TOP: f64 = 36.0;
 // The monochrome template image only works on the macOS menu bar; on a dark
 // Windows taskbar it would be invisible.
 #[cfg(target_os = "macos")]
 const TRAY_ICON: &[u8] = include_bytes!("../icons/tray.png");
-#[cfg(not(target_os = "macos"))]
+#[cfg(all(desktop, not(target_os = "macos")))]
 const TRAY_ICON: &[u8] = include_bytes!("../icons/32x32.png");
 /// The click that closes the popover also lands on the tray icon; without this
 /// window the blur hides it and the click immediately reopens it.
+#[cfg(desktop)]
 const REOPEN_GUARD_MS: u128 = 300;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -85,7 +105,9 @@ struct Live {
     next_attempt: DateTime<Utc>,
     refreshing: bool,
     reminders_checked: DateTime<Utc>,
+    #[cfg(desktop)]
     next_update_check: DateTime<Utc>,
+    #[cfg(desktop)]
     update: Option<String>,
 }
 
@@ -117,7 +139,9 @@ impl Live {
             next_attempt: now,
             refreshing: false,
             reminders_checked: now,
+            #[cfg(desktop)]
             next_update_check: now + Duration::seconds(FIRST_UPDATE_CHECK_SECONDS),
+            #[cfg(desktop)]
             update: None,
         }
     }
@@ -187,7 +211,10 @@ impl Live {
                 .collect(),
             reminder_settings: self.saved.reminders.clone(),
             version: env!("CARGO_PKG_VERSION"),
+            #[cfg(desktop)]
             update: self.update.clone(),
+            #[cfg(mobile)]
+            update: None,
         }
     }
 }
@@ -196,9 +223,12 @@ struct Core {
     api: Api,
     store: Store,
     live: Mutex<Live>,
+    #[cfg(desktop)]
     update: Mutex<Option<Update>>,
+    #[cfg(desktop)]
     hidden_at: Mutex<Option<Instant>>,
     /// The question on screen, if it has not been answered yet.
+    #[cfg(desktop)]
     pending: Mutex<Option<prayer_log::Pending>>,
 }
 
@@ -339,11 +369,13 @@ fn set_reminder_settings(
     Ok(view)
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn test_notification(app: AppHandle) -> Result<(), String> {
     notify(&app, "Ezan Vakti", "Bildirimler çalışıyor.")
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn install_update(app: AppHandle, core: State<'_, Core>) -> Result<(), String> {
     let update = core.update.lock().unwrap().clone();
@@ -360,6 +392,7 @@ async fn install_update(app: AppHandle, core: State<'_, Core>) -> Result<(), Str
     app.restart()
 }
 
+#[cfg(desktop)]
 fn notify(app: &AppHandle, title: &str, body: &str) -> Result<(), String> {
     app.notification()
         .builder()
@@ -373,6 +406,7 @@ fn notify(app: &AppHandle, title: &str, body: &str) -> Result<(), String> {
 /// the cursor, kept inside the monitor under it. The size is logical, so
 /// everything is converted with that monitor's scale factor. Without a cursor
 /// or monitor it sits in the primary monitor's top-right corner.
+#[cfg(desktop)]
 fn prayer_check_position(app: &AppHandle) -> Option<(f64, f64)> {
     if let Ok(cursor) = app.cursor_position() {
         if let Ok(Some(monitor)) = app.monitor_from_point(cursor.x, cursor.y) {
@@ -398,6 +432,7 @@ fn prayer_check_position(app: &AppHandle) -> Option<(f64, f64)> {
 }
 
 /// `screen` is (x, y, width, height).
+#[cfg(desktop)]
 fn near_cursor(cursor: (f64, f64), screen: (f64, f64, f64, f64)) -> (f64, f64) {
     let (sx, sy, sw, sh) = screen;
     let x = (cursor.0 + CURSOR_OFFSET)
@@ -411,6 +446,7 @@ fn near_cursor(cursor: (f64, f64), screen: (f64, f64, f64, f64)) -> (f64, f64) {
 
 /// Records the question on screen with `answer`, if it has not been recorded.
 /// Failing to write is ignored: the window must close regardless.
+#[cfg(desktop)]
 fn record_answer(app: &AppHandle, answer: prayer_log::Answer) {
     let record = {
         let core = app.state::<Core>();
@@ -420,6 +456,7 @@ fn record_answer(app: &AppHandle, answer: prayer_log::Answer) {
     write_record(app, record);
 }
 
+#[cfg(desktop)]
 fn write_record(app: &AppHandle, record: Option<prayer_log::Record>) {
     if let (Some(record), Ok(dir)) = (record, app.path().app_data_dir()) {
         let _ = prayer_log::append(&dir, &record);
@@ -428,6 +465,7 @@ fn write_record(app: &AppHandle, record: Option<prayer_log::Record>) {
 
 /// Registers `question` as the one now waiting; the one it replaces is logged
 /// as unanswered.
+#[cfg(desktop)]
 fn begin_question(app: &AppHandle, question: prayer_log::Pending) {
     let record = {
         let core = app.state::<Core>();
@@ -437,6 +475,7 @@ fn begin_question(app: &AppHandle, question: prayer_log::Pending) {
     write_record(app, record);
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn answer_prayer_check(app: AppHandle, answer: String) -> Result<(), String> {
     let answer = prayer_log::Answer::from_button(&answer).ok_or("Geçersiz cevap.")?;
@@ -446,6 +485,7 @@ fn answer_prayer_check(app: AppHandle, answer: String) -> Result<(), String> {
 
 /// One window, reused: a question arriving while another is open replaces its
 /// text instead of stacking windows.
+#[cfg(desktop)]
 fn ask(app: &AppHandle, question: &str) -> Result<(), String> {
     let text = serde_json::to_string(question).map_err(|error| error.to_string())?;
     if let Some(window) = app.get_webview_window(PRAYER_CHECK) {
@@ -479,6 +519,7 @@ fn ask(app: &AppHandle, question: &str) -> Result<(), String> {
 
 /// Scheduled checks stay silent on failure: a missed check only delays an
 /// update by one interval. A check the user asked for always answers.
+#[cfg(desktop)]
 async fn check_update(app: AppHandle, asked: bool) {
     let found = match app.updater() {
         Ok(updater) => updater.check().await,
@@ -518,6 +559,7 @@ async fn check_update(app: AppHandle, asked: bool) {
 }
 
 fn publish(app: &AppHandle, view: &View) {
+    #[cfg(desktop)]
     if let Some(tray) = app.tray_by_id("main") {
         // `set_title` does nothing on Windows; the tooltip and icon stand in.
         let _ = tray.set_title(Some(&view.title));
@@ -604,7 +646,9 @@ async fn run_ticker(app: AppHandle) {
     loop {
         let now = Utc::now();
         let core = app.state::<Core>();
-        let (view, pending, due, settings, check) = {
+        #[cfg(desktop)]
+        let check;
+        let (view, pending, due) = {
             let mut live = core.live.lock().unwrap();
             let due = schedule::due_reminders(
                 &live.boundaries,
@@ -613,9 +657,12 @@ async fn run_ticker(app: AppHandle) {
                 now,
             );
             live.reminders_checked = now;
-            let check = now >= live.next_update_check;
-            if check {
-                live.next_update_check = now + Duration::hours(UPDATE_CHECK_HOURS);
+            #[cfg(desktop)]
+            {
+                check = now >= live.next_update_check;
+                if check {
+                    live.next_update_check = now + Duration::hours(UPDATE_CHECK_HOURS);
+                }
             }
             let pending = if live.needs_refresh(now) {
                 // Set on every attempt, success included: if the server keeps
@@ -626,6 +673,7 @@ async fn run_ticker(app: AppHandle) {
             } else {
                 None
             };
+            #[cfg(desktop)]
             let due: Vec<_> = due
                 .into_iter()
                 .map(|reminder| {
@@ -635,17 +683,12 @@ async fn run_ticker(app: AppHandle) {
                     (reminder, date)
                 })
                 .collect();
-            (
-                live.view(now),
-                pending,
-                due,
-                live.saved.reminders.clone(),
-                check,
-            )
+            (live.view(now), pending, due)
         };
+        #[cfg(desktop)]
         for (reminder, date) in due {
             let mut question_failed = false;
-            if settings.ask {
+            if view.reminder_settings.ask {
                 begin_question(
                     &app,
                     prayer_log::Pending {
@@ -661,10 +704,20 @@ async fn run_ticker(app: AppHandle) {
                     question_failed = true;
                 }
             }
-            if settings.should_notify(question_failed) {
+            if view.reminder_settings.should_notify(question_failed) {
                 let _ = notify(&app, "Ezan Vakti", &reminder.message());
             }
         }
+        #[cfg(mobile)]
+        if view.reminder_settings.notify {
+            for reminder in due {
+                let _ = app.emit(
+                    "mobile-reminder",
+                    serde_json::json!({ "message": reminder.message() }),
+                );
+            }
+        }
+        #[cfg(desktop)]
         if check {
             tauri::async_runtime::spawn(check_update(app.clone(), false));
         }
@@ -679,6 +732,7 @@ async fn run_ticker(app: AppHandle) {
     }
 }
 
+#[cfg(desktop)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Area {
     x: f64,
@@ -689,6 +743,7 @@ struct Area {
 
 /// Below the icon when it fits (macOS menu bar), above it otherwise (a Windows
 /// taskbar along the bottom edge), and never past the screen's sides.
+#[cfg(desktop)]
 fn popover_origin(
     icon: Area,
     width: f64,
@@ -712,6 +767,7 @@ fn popover_origin(
     (x, y)
 }
 
+#[cfg(desktop)]
 fn show_near(window: &WebviewWindow, rect: &Rect) -> tauri::Result<()> {
     let scale = window.scale_factor()?;
     let position = rect.position.to_physical::<f64>(scale);
@@ -743,6 +799,7 @@ fn show_near(window: &WebviewWindow, rect: &Rect) -> tauri::Result<()> {
     window.set_focus()
 }
 
+#[cfg(desktop)]
 fn toggle(app: &AppHandle, rect: &Rect) {
     let Some(window) = app.get_webview_window("main") else {
         return;
@@ -760,6 +817,7 @@ fn toggle(app: &AppHandle, rect: &Rect) {
     }
 }
 
+#[cfg(desktop)]
 fn build_tray(app: &AppHandle) -> tauri::Result<TrayIcon> {
     let quit = MenuItem::with_id(app, "quit", "Çıkış", true, None::<&str>)?;
     let check = MenuItem::with_id(app, "check", "Güncellemeleri denetle", true, None::<&str>)?;
@@ -800,40 +858,49 @@ pub fn run() {
         show_centered(app);
     }));
 
-    builder
+    #[cfg(desktop)]
+    let builder = builder
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![
-            answer_prayer_check,
-            get_view,
-            list_countries,
-            list_cities,
-            list_districts,
-            set_location,
-            set_reminder_settings,
-            test_notification,
-            install_update
-        ])
-        .on_window_event(|window, event| match event {
-            // The question window must stay until answered and close for real.
-            _ if window.label() == PRAYER_CHECK => {
-                // A button takes the pending question first, so this only
-                // records a close made from the title bar.
-                if matches!(event, WindowEvent::Destroyed) {
-                    record_answer(window.app_handle(), prayer_log::Answer::Kapatildi);
-                }
+        .plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_compass::init());
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        #[cfg(desktop)]
+        answer_prayer_check,
+        get_view,
+        list_countries,
+        list_cities,
+        list_districts,
+        set_location,
+        set_reminder_settings,
+        #[cfg(desktop)]
+        test_notification,
+        #[cfg(desktop)]
+        install_update
+    ]);
+    #[cfg(desktop)]
+    let builder = builder.on_window_event(|window, event| match event {
+        // The question window must stay until answered and close for real.
+        _ if window.label() == PRAYER_CHECK => {
+            // A button takes the pending question first, so this only
+            // records a close made from the title bar.
+            if matches!(event, WindowEvent::Destroyed) {
+                record_answer(window.app_handle(), prayer_log::Answer::Kapatildi);
             }
-            WindowEvent::Focused(false) => {
-                let core = window.state::<Core>();
-                *core.hidden_at.lock().unwrap() = Some(Instant::now());
-                let _ = window.hide();
-            }
-            WindowEvent::CloseRequested { api, .. } => {
-                api.prevent_close();
-                let _ = window.hide();
-            }
-            _ => {}
-        })
+        }
+        WindowEvent::Focused(false) => {
+            let core = window.state::<Core>();
+            *core.hidden_at.lock().unwrap() = Some(Instant::now());
+            let _ = window.hide();
+        }
+        WindowEvent::CloseRequested { api, .. } => {
+            api.prevent_close();
+            let _ = window.hide();
+        }
+        _ => {}
+    });
+
+    builder
         .setup(|app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
@@ -847,10 +914,14 @@ pub fn run() {
                 api: Api::new(),
                 store,
                 live: Mutex::new(live),
+                #[cfg(desktop)]
                 update: Mutex::new(None),
+                #[cfg(desktop)]
                 hidden_at: Mutex::new(None),
+                #[cfg(desktop)]
                 pending: Mutex::new(None),
             });
+            #[cfg(desktop)]
             build_tray(app.handle())?;
             tauri::async_runtime::spawn(run_ticker(app.handle().clone()));
             #[cfg(windows)]
@@ -867,6 +938,7 @@ pub fn run() {
 mod tests {
     use super::*;
 
+    #[cfg(desktop)]
     #[test]
     fn the_question_opens_beside_the_cursor_and_stays_on_its_screen() {
         let screen = (0.0, 0.0, 1440.0, 900.0);
@@ -907,6 +979,7 @@ mod tests {
         text.parse().unwrap()
     }
 
+    #[cfg(desktop)]
     fn area(x: f64, y: f64, width: f64, height: f64) -> Area {
         Area {
             x,
@@ -916,6 +989,7 @@ mod tests {
         }
     }
 
+    #[cfg(desktop)]
     #[test]
     fn popover_opens_below_a_top_menu_bar_and_stays_on_screen() {
         let screen = Some(area(0.0, 0.0, 1920.0, 1080.0));
@@ -931,6 +1005,7 @@ mod tests {
         );
     }
 
+    #[cfg(desktop)]
     #[test]
     fn popover_opens_above_a_bottom_taskbar() {
         let screen = Some(area(0.0, 0.0, 1920.0, 1080.0));
@@ -941,6 +1016,7 @@ mod tests {
         );
     }
 
+    #[cfg(desktop)]
     #[test]
     fn popover_respects_a_display_with_negative_coordinates() {
         let screen = Some(area(-1920.0, 0.0, 1920.0, 1080.0));

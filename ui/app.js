@@ -1,10 +1,13 @@
-const { invoke } = window.__TAURI__.core;
+const { invoke, Channel } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
 const element = (id) => document.getElementById(id);
 const times = element("times");
 const settings = element("settings");
 const picker = element("picker");
+const compass = element("compass");
+const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+document.documentElement.classList.toggle("mobile", mobile);
 const levels = {
   country: element("country"),
   city: element("city"),
@@ -19,6 +22,94 @@ let hasLocation = false;
 let latestView = null;
 // Where the location picker was opened from, so closing it returns there.
 let pickerOrigin = times;
+let compassChannel = null;
+let compassOperation = Promise.resolve();
+let dialRotation = 0;
+let needleRotation = null;
+
+function showScreen(screen) {
+  for (const panel of [times, settings, picker, compass]) panel.hidden = panel !== screen;
+  if (screen !== compass) stopCompass();
+  element("mobile-nav").hidden = screen === picker;
+  for (const [panel, id] of [
+    [times, "open-times"],
+    [compass, "open-compass"],
+    [settings, "mobile-settings"],
+  ]) {
+    if (screen === panel) element(id).setAttribute("aria-current", "page");
+    else element(id).removeAttribute("aria-current");
+  }
+}
+
+function setCompassStatus(message, retry = false) {
+  const status = element("compass-status");
+  if (status.textContent !== message) status.textContent = message;
+  element("retry-compass").hidden = !retry;
+}
+
+function rotateNear(current, next) {
+  return current + ((((next - current + 180) % 360) + 360) % 360) - 180;
+}
+
+function renderCompass({ heading, bearing, error }) {
+  const needle = element("qibla-needle");
+  const dial = element("compass-dial");
+  dial.hidden = Boolean(error) || !Number.isFinite(heading);
+  const hasBearing = !error && Number.isFinite(bearing);
+  element("qibla-bearing").textContent = hasBearing ? `${Math.round(bearing) % 360}°` : "—";
+  needle.hidden = !hasBearing || !Number.isFinite(heading);
+  if (error) {
+    setCompassStatus(error, true);
+  } else if (!hasBearing) {
+    setCompassStatus("Kıble açısı için konum izni gerekli.");
+  } else if (!Number.isFinite(heading)) {
+    setCompassStatus("Pusula ölçümü bekleniyor. Telefonu düz tut.");
+  } else {
+    setCompassStatus("Kıbleye dönmek için oku ekranın üstüyle hizala.");
+  }
+  if (Number.isFinite(heading)) {
+    dialRotation = rotateNear(dialRotation, -heading);
+    dial.style.transform = `rotate(${dialRotation}deg)`;
+  }
+  if (needle.hidden) {
+    needleRotation = null;
+  } else {
+    const direction = bearing - heading;
+    needleRotation = needleRotation === null ? direction : rotateNear(needleRotation, direction);
+    needle.style.transform = `rotate(${needleRotation}deg)`;
+  }
+}
+
+function startCompass() {
+  if (!mobile || compass.hidden || document.hidden || compassChannel) return;
+  setCompassStatus("Pusula başlatılıyor…");
+  element("qibla-bearing").textContent = "—";
+  element("compass-dial").hidden = true;
+  element("qibla-needle").hidden = true;
+  needleRotation = null;
+  const channel = new Channel();
+  compassChannel = channel;
+  channel.onmessage = (reading) => {
+    if (channel === compassChannel && !document.hidden) renderCompass(reading);
+  };
+  compassOperation = compassOperation.then(async () => {
+    if (channel !== compassChannel) return;
+    try {
+      await invoke("plugin:compass|start", { channel });
+    } catch (error) {
+      if (channel === compassChannel) {
+        setCompassStatus(typeof error === "string" ? error : "Pusula başlatılamadı.", true);
+      }
+    }
+  });
+}
+
+function stopCompass() {
+  if (!compassChannel) return;
+  compassChannel.onmessage = () => {};
+  compassChannel = null;
+  compassOperation = compassOperation.then(() => invoke("plugin:compass|stop")).catch(() => {});
+}
 
 function showError(target, message) {
   target.textContent = message ?? "";
@@ -47,7 +138,7 @@ function render(view) {
   );
 
   element("zone").textContent = view.timezone_guessed
-    ? `Konumun saat dilimi bulunamadı, Mac'in saati kullanılıyor (${view.timezone}).`
+    ? `Konumun saat dilimi bulunamadı, ${mobile ? "cihazın" : "Mac'in"} saati kullanılıyor (${view.timezone}).`
     : (view.timezone ?? "");
   showError(element("error"), view.error);
   element("version").textContent = `v${view.version}`;
@@ -101,8 +192,8 @@ async function saveSettings() {
 }
 
 function openSettings() {
-  times.hidden = true;
-  settings.hidden = false;
+  if (!latestView) return;
+  showScreen(settings);
   showError(element("settings-error"), null);
   const current = latestView.reminder_settings;
   element("notify").checked = current.notify;
@@ -112,8 +203,7 @@ function openSettings() {
 }
 
 function closeSettings() {
-  settings.hidden = true;
-  times.hidden = false;
+  showScreen(times);
 }
 
 function fill(level, items) {
@@ -177,9 +267,8 @@ async function loadCities() {
 
 async function openPicker(origin = times) {
   pickerOrigin = origin;
-  origin.hidden = true;
-  picker.hidden = false;
-  element("cancel").hidden = !hasLocation;
+  showScreen(picker);
+  element("cancel").hidden = !mobile && !hasLocation;
   if (lists.country.length === 0) {
     const loaded = await load(() => invoke("list_countries"), "country");
     if (loaded) await loadCities();
@@ -188,8 +277,7 @@ async function openPicker(origin = times) {
 }
 
 function closePicker() {
-  picker.hidden = true;
-  pickerOrigin.hidden = false;
+  showScreen(pickerOrigin);
 }
 
 levels.country.addEventListener("change", loadCities);
@@ -200,6 +288,35 @@ element("settings-change").addEventListener("click", () => openPicker(settings))
 element("cancel").addEventListener("click", closePicker);
 
 element("open-settings").addEventListener("click", openSettings);
+if (mobile) {
+  element("open-times").addEventListener("click", () => showScreen(times));
+  element("mobile-settings").addEventListener("click", openSettings);
+  element("open-compass").addEventListener("click", () => {
+    showScreen(compass);
+    startCompass();
+  });
+  element("retry-compass").addEventListener("click", () => {
+    stopCompass();
+    startCompass();
+  });
+  const reminder = element("mobile-reminder");
+  element("dismiss-reminder").addEventListener("click", () => { reminder.hidden = true; });
+  listen("mobile-reminder", ({ payload }) => {
+    if (document.hidden) return;
+    element("mobile-reminder-text").textContent = payload.message;
+    reminder.hidden = false;
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      stopCompass();
+      reminder.hidden = true;
+    } else {
+      startCompass();
+    }
+  });
+  window.addEventListener("pagehide", stopCompass);
+  window.addEventListener("pageshow", startCompass);
+}
 element("close-settings").addEventListener("click", closeSettings);
 settings.addEventListener("submit", (event) => event.preventDefault());
 for (const id of ["notify", "ask", "minutes"]) element(id).addEventListener("change", saveSettings);
@@ -253,4 +370,4 @@ listen("view-changed", (event) => render(event.payload));
 invoke("get_view").then((view) => {
   render(view);
   if (!hasLocation) openPicker(times);
-});
+}).catch((message) => showError(element("error"), message));
