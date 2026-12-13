@@ -265,12 +265,16 @@ impl Core {
 fn countdown_schedule(core: State<'_, Core>) -> Vec<serde_json::Value> {
     let live = core.live.lock().unwrap();
     let now = Utc::now();
+    let Some(next) = live.boundaries.iter().find(|boundary| boundary.at > now) else {
+        return Vec::new();
+    };
     live.boundaries
         .iter()
-        .filter(|boundary| boundary.at > now)
+        .filter(|boundary| boundary.day >= next.day)
         .map(|boundary| {
             serde_json::json!({
                 "at": boundary.at.timestamp_millis(),
+                "day": boundary.day.to_string(),
                 "district": live.saved.location.as_ref().map(|location| &location.district),
                 "name": boundary.prayer.name(),
                 "time": boundary.at.with_timezone(&live.zone).format("%H:%M").to_string(),

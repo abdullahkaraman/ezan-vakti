@@ -58,7 +58,7 @@ enum PrayerActivity {
         let schedule = try JSONDecoder().decode([ScheduledPrayer].self, from: Data(schedule.utf8))
         expiration?.cancel()
         let now = Date()
-        let next = schedule
+        let upcoming = schedule
             .map { prayer in
                 PrayerAttributes.ContentState(
                     date: Date(timeIntervalSince1970: prayer.at / 1000),
@@ -68,7 +68,13 @@ enum PrayerActivity {
                 )
             }
             .filter { $0.date > now }
-            .min { $0.date < $1.date }
+            .sorted { $0.date < $1.date }
+
+        var next = upcoming.first
+        // Supply the widget with the next targets for a stale-date redraw while suspended.
+        next?.following = upcoming.dropFirst().prefix(6).map {
+            PrayerAttributes.Following(date: $0.date, name: $0.name, time: $0.time)
+        }
 
         let active = activities.first { $0.content.state.date == next?.date }
         for activity in activities where activity.id != active?.id {

@@ -264,6 +264,7 @@ pub struct DayTimes {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Boundary {
+    pub day: NaiveDate,
     pub prayer: Prayer,
     pub at: DateTime<Utc>,
 }
@@ -304,6 +305,7 @@ pub fn boundaries(days: &[DayTimes], tz: Tz) -> Vec<Boundary> {
             }
             previous = Some(local);
             list.push(Boundary {
+                day: day.date,
                 prayer,
                 at: resolve(tz, local),
             });
@@ -684,6 +686,7 @@ mod tests {
         let list = boundaries(&days, Berlin);
         assert_eq!(list[5].prayer, Prayer::Yatsi);
         assert_eq!(list[5].at, at(Berlin, "2026-06-21 00:30:00"));
+        assert_eq!(list[5].day, days[0].date);
         let status = status(&list, at(Berlin, "2026-06-20 23:00:00")).unwrap();
         assert_eq!(status.next.prayer, Prayer::Yatsi);
     }

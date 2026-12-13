@@ -21,6 +21,7 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.widget.RemoteViews
 import org.json.JSONArray
 import org.json.JSONException
 
@@ -33,7 +34,7 @@ object Countdown {
     private val handler = Handler(Looper.getMainLooper())
     private var refreshCallback: Runnable? = null
 
-    private data class Prayer(val at: Long, val name: String, val time: String)
+    private data class Prayer(val at: Long, val name: String, val time: String, val day: String)
 
     @Synchronized
     fun sync(context: Context, schedule: String, enabled: Boolean) {
@@ -58,7 +59,8 @@ object Countdown {
 
         val now = System.currentTimeMillis()
         val schedule = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(SCHEDULE, null)
-        val next = schedule?.let { nextPrayer(it, now) }
+        val prayers = schedule?.let(::parseSchedule).orEmpty()
+        val next = prayers.firstOrNull { it.at > now }
         if (next == null || !canNotify(context, notifications)) {
             notifications.cancel(NOTIFICATION_ID)
             return
@@ -78,7 +80,7 @@ object Countdown {
         val remaining = next.at - now
         val minutes = (remaining - 1) / MINUTE + 1
         val nextChange = next.at - (minutes - 1).coerceAtMost(60) * MINUTE
-        postNotification(context, notifications, next, minutes, remaining)
+        postNotification(context, notifications, next, minutes, remaining, prayers.filter { it.day == next.day })
         scheduleRefresh(alarms, tick, nextChange)
 
         val callback = Runnable { refresh(context) }
@@ -86,23 +88,23 @@ object Countdown {
         handler.postDelayed(callback, (nextChange - System.currentTimeMillis()).coerceAtLeast(0))
     }
 
-    private fun nextPrayer(schedule: String, now: Long): Prayer? {
+    private fun parseSchedule(schedule: String): List<Prayer> {
         val entries = try {
             JSONArray(schedule)
         } catch (_: JSONException) {
-            return null
+            return emptyList()
         }
-        var nearest: Prayer? = null
+        val prayers = mutableListOf<Prayer>()
         for (index in 0 until entries.length()) {
             val entry = entries.optJSONObject(index) ?: continue
             val at = entry.optLong("at")
             val name = entry.optString("name")
             val time = entry.optString("time")
-            if (at > now && (nearest == null || at < nearest.at) && name.isNotBlank() && time.isNotBlank()) {
-                nearest = Prayer(at, name, time)
+            if (name.isNotBlank() && time.isNotBlank()) {
+                prayers.add(Prayer(at, name, time, entry.optString("day")))
             }
         }
-        return nearest
+        return prayers.sortedBy { it.at }
     }
 
     private fun canNotify(context: Context, notifications: NotificationManager): Boolean {
@@ -133,6 +135,7 @@ object Countdown {
         prayer: Prayer,
         minutes: Long,
         remaining: Long,
+        day: List<Prayer>,
     ) {
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(context, CHANNEL)
@@ -160,7 +163,20 @@ object Countdown {
             builder.setUsesChronometer(true).setChronometerCountDown(true)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) builder.setTimeoutAfter(remaining)
-        notifications.notify(NOTIFICATION_ID, builder.build())
+        var expanded: RemoteViews? = null
+        if (prayer.day.isNotEmpty() && day.size == 6) {
+            expanded = RemoteViews(context.packageName, R.layout.prayer_day)
+            expanded.setTextViewText(R.id.heading, "${prayer.name} · ${prayer.time}    ${prayer.day.split("-").reversed().joinToString(".")}")
+            val columns = intArrayOf(R.id.fajr, R.id.sunrise, R.id.noon, R.id.afternoon, R.id.sunset, R.id.night)
+            day.forEachIndexed { index, item ->
+                expanded.setTextViewText(columns[index], "${item.name}\n${item.time}")
+                expanded.setInt(columns[index], "setBackgroundColor", if (item == prayer) 0x3340BFA0 else 0)
+            }
+            if (Build.VERSION.SDK_INT >= 24) builder.setCustomBigContentView(expanded)
+        }
+        val notification = builder.build()
+        if (Build.VERSION.SDK_INT < 24) notification.bigContentView = expanded
+        notifications.notify(NOTIFICATION_ID, notification)
     }
 
     private fun drawIcon(minutes: Long): Bitmap {
