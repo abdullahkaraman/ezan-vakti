@@ -26,6 +26,8 @@ jobs:
           pnpm install --frozen-lockfile
           command -v xcodegen || brew install xcodegen
           pnpm tauri ios init --ci --skip-targets-install
+          # Xcode runs its script outside pnpm's CI environment. Use the locked CLI directly.
+          sed -i '' "s|pnpm tauri ios xcode-script|$GITHUB_WORKSPACE/node_modules/.bin/tauri ios xcode-script|" src-tauri/gen/apple/ezan-vakti.xcodeproj/project.pbxproj
       - name: Build unsigned release for local distribution signing
         run: |
           pnpm tauri ios build --ci --target aarch64 --no-sign --archive-only --build-number "$GITHUB_RUN_NUMBER"
