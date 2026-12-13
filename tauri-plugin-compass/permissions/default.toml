@@ -1,3 +1,3 @@
 [default]
-description = "Stream compass readings while the compass is open."
-permissions = ["allow-start", "allow-stop"]
+description = "Mobile compass, countdown and Android release updates."
+permissions = ["allow-start", "allow-stop", "allow-countdown", "allow-update", "allow-install", "allow-alarms"]

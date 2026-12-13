@@ -260,6 +260,25 @@ impl Core {
     }
 }
 
+#[cfg(mobile)]
+#[tauri::command]
+fn countdown_schedule(core: State<'_, Core>) -> Vec<serde_json::Value> {
+    let live = core.live.lock().unwrap();
+    let now = Utc::now();
+    live.boundaries
+        .iter()
+        .filter(|boundary| boundary.at > now)
+        .map(|boundary| {
+            serde_json::json!({
+                "at": boundary.at.timestamp_millis(),
+                "district": live.saved.location.as_ref().map(|location| &location.district),
+                "name": boundary.prayer.name(),
+                "time": boundary.at.with_timezone(&live.zone).format("%H:%M").to_string(),
+            })
+        })
+        .collect()
+}
+
 #[tauri::command]
 fn get_view(core: State<'_, Core>) -> View {
     core.view()
@@ -346,6 +365,8 @@ async fn set_location(
         live.error = None;
         live.view(Utc::now())
     };
+    #[cfg(mobile)]
+    let _ = app.emit("schedule-changed", ());
     publish(&app, &view);
     Ok(view)
 }
@@ -634,6 +655,11 @@ async fn refresh(app: AppHandle, location: Location) {
             core.store.save(&saved);
             live.replace(saved);
             live.error = None;
+            #[cfg(mobile)]
+            {
+                drop(live);
+                let _ = app.emit("schedule-changed", ());
+            }
         }
         Err(error) => live.error = Some(error.message()),
     }
@@ -867,6 +893,8 @@ pub fn run() {
     let builder = builder.invoke_handler(tauri::generate_handler![
         #[cfg(desktop)]
         answer_prayer_check,
+        #[cfg(mobile)]
+        countdown_schedule,
         get_view,
         list_countries,
         list_cities,

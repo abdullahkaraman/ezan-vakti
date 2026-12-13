@@ -3,6 +3,12 @@ import Tauri
 import UIKit
 import WebKit
 
+private struct CountdownArgs: Decodable {
+  let enabled: Bool
+  let schedule: String
+  let userInitiated: Bool
+}
+
 private struct StartArgs: Decodable {
   let channel: Channel
 }
@@ -14,6 +20,15 @@ final class CompassPlugin: Plugin, CLLocationManagerDelegate {
   private var bearing: Double?
   private var heading: CLHeading?
   private var lastError: String?
+
+  @objc func countdown(_ invoke: Invoke) throws {
+    let args = try invoke.parseArgs(CountdownArgs.self)
+    Task { @MainActor in
+      PrayerActivity.sync(schedule: args.schedule, enabled: args.enabled, userInitiated: args.userInitiated) { error in
+        if let error { invoke.reject(error) } else { invoke.resolve() }
+      }
+    }
+  }
 
   override func load(webview: WKWebView) {
     DispatchQueue.main.async {

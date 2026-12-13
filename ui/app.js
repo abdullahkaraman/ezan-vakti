@@ -6,7 +6,10 @@ const times = element("times");
 const settings = element("settings");
 const picker = element("picker");
 const compass = element("compass");
-const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+const android = /Android/i.test(navigator.userAgent);
+document.documentElement.classList.toggle("android", android);
+const mobile = android || /iPhone|iPad/i.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 document.documentElement.classList.toggle("mobile", mobile);
 const levels = {
   country: element("country"),
@@ -117,7 +120,11 @@ function showError(target, message) {
 }
 
 function render(view) {
+  const previous = latestView;
   latestView = view;
+  if (mobile && previous && previous.next !== view.next && previous.location === view.location) {
+    syncCountdown();
+  }
   hasLocation = view.location !== null;
   element("location").textContent = view.location ?? "Konum seçilmedi";
   element("settings-location").textContent = view.location ?? "Seçilmedi";
@@ -288,6 +295,84 @@ element("settings-change").addEventListener("click", () => openPicker(settings))
 element("cancel").addEventListener("click", closePicker);
 
 element("open-settings").addEventListener("click", openSettings);
+let countdownQueue = Promise.resolve();
+function syncCountdown(userInitiated = false) {
+  const toggle = element("live-countdown");
+  const enabled = toggle.checked;
+  countdownQueue = countdownQueue.then(async () => {
+    const schedule = enabled ? await invoke("countdown_schedule") : [];
+    if (toggle.checked !== enabled) return;
+    const result = await invoke("plugin:compass|countdown", {
+      schedule: JSON.stringify(schedule), enabled, userInitiated,
+    });
+    element("alarm-access").hidden = !android || !enabled || result?.exact !== false;
+    showError(element("countdown-error"), enabled && !schedule.length ? "Sayaç için önce konum seç ve vakitleri yükle." : null);
+  }).catch((error) => {
+    element("alarm-access").hidden = true;
+    showError(element("countdown-error"), String(error));
+  });
+}
+
+async function checkApk(manual) {
+  const button = element("apk-check");
+  if (button.disabled) return;
+  button.disabled = true;
+  const status = element("update-status");
+  if (manual) status.textContent = "Güncelleme denetleniyor…";
+  try {
+    const result = await invoke("plugin:compass|update", { manual });
+    if (result === "ready") {
+      element("apk-ready").hidden = false;
+      status.textContent = "Yeni sürüm hazır. Vakitler ekranından yükleyebilirsin.";
+    } else if (manual) {
+      status.textContent = result === "current" ? "En güncel sürümü kullanıyorsun." : result;
+    }
+  } catch (error) {
+    if (manual) status.textContent = String(error);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+if (android) {
+  element("apk-check").hidden = false;
+  element("apk-check").onclick = () => checkApk(true);
+  element("apk-install").onclick = async () => {
+    const message = element("apk-message");
+    try {
+      const result = await invoke("plugin:compass|install");
+      if (result === "permission") message.textContent = "İzin verdikten sonra Güncelle’ye tekrar dokun.";
+      else if (result !== "installing") message.textContent = result;
+    } catch (error) {
+      message.textContent = String(error);
+    }
+  };
+  element("alarm-access").onclick = () => invoke("plugin:compass|alarms")
+    .catch((error) => showError(element("countdown-error"), String(error)));
+  element("update-status").textContent = "Yeni sürümler otomatik indirilir. Kurulumu sen onaylarsın.";
+  checkApk(false);
+}
+
+if (mobile) {
+  const toggle = element("live-countdown");
+  toggle.checked = localStorage.getItem("live-countdown") === "on";
+  toggle.onchange = () => {
+    localStorage.setItem("live-countdown", toggle.checked ? "on" : "off");
+    syncCountdown(true);
+  };
+  element("countdown-label").textContent = android ? "Bildirimde geri sayım" : "Canlı Etkinlik";
+  element("countdown-help").textContent = android
+    ? "Durum çubuğunda hilal, son 60 dakikada cami ve kalan dakika görünür."
+    : "Kilit ekranında ve desteklenen iPhone’larda Dynamic Island’da sıradaki vakti gösterir. Yeni vakit için uygulamayı aç.";
+  if (!android) element("update-status").textContent = "TestFlight’ta Ezan Vakti’ni seçip Otomatik Güncellemeler’i açabilirsin.";
+  listen("schedule-changed", () => syncCountdown());
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) return;
+    if (toggle.checked) syncCountdown();
+    if (android) checkApk(false);
+  });
+}
+
 if (mobile) {
   element("open-times").addEventListener("click", () => showScreen(times));
   element("mobile-settings").addEventListener("click", openSettings);
@@ -369,5 +454,9 @@ listen("view-changed", (event) => render(event.payload));
 
 invoke("get_view").then((view) => {
   render(view);
+  if (mobile) {
+    element("mobile-version").textContent = "Sürüm " + view.version;
+    syncCountdown();
+  }
   if (!hasLocation) openPicker(times);
 }).catch((message) => showError(element("error"), message));

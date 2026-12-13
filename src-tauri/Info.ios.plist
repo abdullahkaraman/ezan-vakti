@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
 <dict>
+  <key>NSSupportsLiveActivities</key>
+  <true/>
   <key>NSLocationWhenInUseUsageDescription</key>
   <string>Kıble yönünü ve gerçek kuzeyi bulmak için pusula açıkken konumun kullanılır.</string>
 </dict>

@@ -37,8 +37,23 @@ class CompassStartArgs {
     lateinit var channel: Channel
 }
 
+class UpdateProvider : androidx.core.content.FileProvider()
+
+@InvokeArg
+class CountdownArgs {
+    lateinit var schedule: String
+    var enabled = false
+    var userInitiated = false
+}
+
+@InvokeArg
+class CheckArgs {
+    var manual = false
+}
+
 @TauriPlugin(
     permissions = [
+        Permission(alias = "notifications", strings = [Manifest.permission.POST_NOTIFICATIONS]),
         Permission(
             alias = "location",
             strings = [
@@ -49,6 +64,58 @@ class CompassStartArgs {
     ],
 )
 class CompassPlugin(private val activity: Activity) : Plugin(activity), SensorEventListener {
+    @Command
+    fun update(invoke: Invoke) {
+        val manual = invoke.parseArgs(CheckArgs::class.java).manual
+        ApkUpdates.check(activity, manual) { invoke.resolveObject(it) }
+    }
+
+    @Command
+    fun install(invoke: Invoke) {
+        ApkUpdates.install(activity) { invoke.resolveObject(it) }
+    }
+
+    @Command
+    fun alarms(invoke: Invoke) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            val intent = android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                android.net.Uri.parse("package:" + activity.packageName))
+            try {
+                activity.startActivity(intent)
+            } catch (_: android.content.ActivityNotFoundException) {
+                invoke.reject("Alarm izinleri bu cihazda açılamadı.")
+                return
+            }
+        }
+        invoke.resolve()
+    }
+
+    @Command
+    fun countdown(invoke: Invoke) {
+        val args = invoke.parseArgs(CountdownArgs::class.java)
+        if (args.enabled && args.userInitiated && Build.VERSION.SDK_INT >= 33 &&
+            !hasPermission(Manifest.permission.POST_NOTIFICATIONS)) {
+            requestPermissionForAlias("notifications", invoke, "notificationResult")
+        } else {
+            notificationResult(invoke)
+        }
+    }
+
+    @PermissionCallback
+    private fun notificationResult(invoke: Invoke) {
+        val args = invoke.parseArgs(CountdownArgs::class.java)
+        Countdown.sync(activity, args.schedule, args.enabled)
+        val manager = activity.getSystemService(android.app.NotificationManager::class.java)
+        if (args.enabled && (!manager.areNotificationsEnabled() || (Build.VERSION.SDK_INT >= 26 &&
+            manager.getNotificationChannel("prayer_countdown")?.importance == android.app.NotificationManager.IMPORTANCE_NONE))) {
+            invoke.reject("Geri sayım için cihaz ayarlarından Ezan Vakti bildirimlerini aç.")
+            return
+        }
+        val exact = Build.VERSION.SDK_INT < 31 ||
+            activity.getSystemService(android.app.AlarmManager::class.java).canScheduleExactAlarms()
+        invoke.resolve(JSObject().put("exact", exact))
+    }
+
     private val sensors = activity.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val locations = activity.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     private val handler = Handler(Looper.getMainLooper())

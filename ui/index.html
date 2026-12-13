@@ -27,6 +27,10 @@
         <span id="update-text"></span>
         <button id="install" type="button">Güncelle</button>
       </p>
+      <div id="apk-ready" class="banner" hidden>
+        <span id="apk-message" role="status">Yeni sürüm indirildi.</span>
+        <button id="apk-install" type="button">Güncelle</button>
+      </div>
       <footer class="desktop-only">
         <button id="open-settings" type="button">Ayarlar</button>
         <span id="version" class="note"></span>
@@ -40,6 +44,15 @@
         <span id="settings-location" class="value"></span>
         <button id="settings-change" type="button">Değiştir</button>
       </div>
+      <section class="mobile-only">
+        <label class="setting">
+          <span id="countdown-label">Vakit sayacı</span>
+          <input type="checkbox" id="live-countdown" />
+        </label>
+        <p class="note" id="countdown-help"></p>
+        <button type="button" id="alarm-access" hidden>Dakik bildirim için alarm izni ver</button>
+        <p class="error" id="countdown-error" role="status" hidden></p>
+      </section>
       <label class="setting">
         <span class="desktop-only">Vakit çıkmadan bildirim</span>
         <span class="mobile-only">Vakit çıkmadan hatırlat</span>
@@ -57,6 +70,13 @@
       <p id="settings-error" class="error" hidden></p>
       <p class="note desktop-only">Bildirim gelmiyorsa sistem ayarlarından Ezan Vakti'ye izin ver.</p>
       <p class="note mobile-only">Hatırlatmalar uygulama ekranda açıkken gösterilir.</p>
+      <section class="mobile-only">
+        <div class="setting">
+          <span id="mobile-version"></span>
+          <button type="button" id="apk-check" hidden>Güncellemeleri denetle</button>
+        </div>
+        <p class="note" role="status" id="update-status"></p>
+      </section>
       <div class="actions">
         <button id="test" type="button" class="desktop-only">Bildirimi dene</button>
         <button id="close-settings" type="button" class="primary">Tamam</button>

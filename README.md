@@ -9,8 +9,19 @@ Vakitler Diyanet tablosundan gelir.
 konumunu kullanır. Konuma yalnızca kullanım sırasında izin ver, telefonu yere
 paralel tut ve oku üstteki çizgiyle hizala. Gösterilen açı gerçek kuzeye göredir.
 Konum ve yön ölçümleri cihazda işlenir. Pusula için fiziksel sensör gerekir.
-Mobil hatırlatmalar yalnızca uygulama ön plandayken görünür. Kilit ekranında
-bildirim veya arka planda ezan sesi yoktur.
+Vakit hatırlatmaları uygulama ön plandayken görünür. Sürekli geri sayım ayrı bir ayardır.
+
+- Android’de Ayarlar → Bildirimde geri sayım seçeneğini aç. Bildirimde sıradaki
+  vakit ve canlı sayaç görünür. Durum çubuğunda son 60 dakikaya kadar hilal,
+  ardından cami ve dakika görünür. Android 12+ kesin alarm erişimini kısıtlarsa
+  simge geç yenilenebilir. Önbellekteki vakitler bittiğinde uygulamayı tekrar aç.
+- iOS 16.2+ üzerinde Ayarlar → Canlı Etkinlik ile kilit ekranında ve desteklenen
+  iPhone’larda Dynamic Island’da sayacı başlat. iOS etkinlik süresini ve arka
+  plan yenilemelerini sınırlar. Yeni vakit için uygulamayı tekrar aç.
+- TestFlight’ta Ezan Vakti → Otomatik Güncellemeler’i aç. Bu tercih cihazdadır.
+  Android 0.2.5 ve sonrasında uygulama açılırken veya öne gelirken altı saatte
+  bir yeni APK kontrol edilir. İndirme otomatiktir, kurulumu Android onaylatır.
+  Ayarlar → Güncellemeleri denetle ile beklemeden kontrol edebilirsin.
 
 Proje kökünde önce `pnpm install --frozen-lockfile` çalıştır. Rust ve
 [Tauri mobil önkoşulları](https://v2.tauri.app/start/prerequisites/) gerekir.
@@ -27,10 +38,18 @@ pnpm tauri android build --debug --apk --target aarch64
 Derlemenin sonunda yazan APK dosyasını telefona kopyalayıp aç. USB hata
 ayıklama açıksa `adb install -r <apk-yolu>` ile de kurulabilir.
 
+Android düzeltmelerini yayımlamak için önce sürümü yükselt. Aynı anahtarla
+imzalanmış yeni ve önceki APK için Android build-tools PATH üzerindeyken
+`node scripts/android-update.mjs yeni.apk onceki.apk /tmp/ezan-release` çalıştır.
+GitHub Releases üzerinde masaüstünün latest sürümünü değiştirmeyen
+`android-latest` ön sürümüne önce `Ezan-Vakti-arm64.apk`, sonra `update.json`
+yükle. Uygulama SHA-256, paket adı, sürüm kodu ve imzayı doğrular.
+
 **iPhone (iOS 15+)** — Mac'te Xcode, XcodeGen ve CocoaPods gerekir.
 
 ```sh
 pnpm tauri ios init
+node scripts/ios-widget.mjs
 pnpm tauri ios build --debug --open
 ```
 

@@ -1,0 +1,1 @@
+../tauri-plugin-compass/ios/Sources/PrayerAttributes.swift

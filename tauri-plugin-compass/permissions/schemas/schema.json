@@ -295,6 +295,42 @@
       "type": "string",
       "oneOf": [
         {
+          "description": "Enables the alarms command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-alarms",
+          "markdownDescription": "Enables the alarms command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the alarms command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-alarms",
+          "markdownDescription": "Denies the alarms command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the countdown command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-countdown",
+          "markdownDescription": "Enables the countdown command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the countdown command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-countdown",
+          "markdownDescription": "Denies the countdown command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the install command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-install",
+          "markdownDescription": "Enables the install command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the install command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-install",
+          "markdownDescription": "Denies the install command without any pre-configured scope."
+        },
+        {
           "description": "Enables the start command without any pre-configured scope.",
           "type": "string",
           "const": "allow-start",
@@ -319,10 +355,22 @@
           "markdownDescription": "Denies the stop command without any pre-configured scope."
         },
         {
-          "description": "Stream compass readings while the compass is open.\n#### This default permission set includes:\n\n- `allow-start`\n- `allow-stop`",
+          "description": "Enables the update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update",
+          "markdownDescription": "Enables the update command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update",
+          "markdownDescription": "Denies the update command without any pre-configured scope."
+        },
+        {
+          "description": "Mobile compass, countdown and Android release updates.\n#### This default permission set includes:\n\n- `allow-start`\n- `allow-stop`\n- `allow-countdown`\n- `allow-update`\n- `allow-install`\n- `allow-alarms`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Stream compass readings while the compass is open.\n#### This default permission set includes:\n\n- `allow-start`\n- `allow-stop`"
+          "markdownDescription": "Mobile compass, countdown and Android release updates.\n#### This default permission set includes:\n\n- `allow-start`\n- `allow-stop`\n- `allow-countdown`\n- `allow-update`\n- `allow-install`\n- `allow-alarms`"
         }
       ]
     }

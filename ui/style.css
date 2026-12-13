@@ -515,3 +515,9 @@ header > div {
     transition: none;
   }
 }
+
+/* Older Android WebViews report zero safe-area insets in edge-to-edge mode. */
+.mobile.android body {
+  padding-top: max(24px, env(safe-area-inset-top));
+  padding-bottom: max(48px, env(safe-area-inset-bottom));
+}
